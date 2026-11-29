@@ -168,13 +168,14 @@ final readonly class CronJob
      *
      * The fields of the schedule are separated by one space, whatever the definition held.
      *
-     * @param string $scope The scope the line belongs to.
+     * @param string $scope  The scope the line belongs to.
+     * @param string $marker The word that opens the marker.
      *
      * @return string The line.
      *
-     * @throws InvalidArgumentException When the scope is not an identifier.
+     * @throws InvalidArgumentException When the marker or the scope is not an identifier.
      */
-    public function line( string $scope ) :string
+    public function line( string $scope , string $marker = CronLine::MARKER ) :string
     {
         $line = implode( ' ' , preg_split( '/\s+/' , trim( $this->schedule ) ) ?: [] ) . ' ' . trim( $this->command ) ;
 
@@ -183,7 +184,7 @@ final readonly class CronJob
             $line .= ' >> ' . escapeshellarg( $this->log ) . ' 2>&1' ;
         }
 
-        $line .= ' ' . CronLine::marker( $scope , $this->name ) ;
+        $line .= ' ' . CronLine::marker( $scope , $this->name , $marker ) ;
 
         return $this->enabled ? $line : CronLine::disable( $line ) ;
     }

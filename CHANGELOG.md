@@ -46,8 +46,11 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
   - `enable <name>`, `disable <name>` (un)comment the line of a job, `remove <name>` takes it out —
     until the next `sync`, when the declaration says otherwise, and the command says so.
 
-  A managed line ends with a marker, `# oihana-cron:<scope>:<name>`. **A line without a marker, or
-  with the marker of another scope, is never touched**: comments, `PATH=` and the other tools keep
+  A managed line ends with a marker, `# oihana-cron:<scope>:<name>`. The word of the marker can be
+  chosen (`CronParam::MARKER`, `oihana-cron` by default): an application that writes its lines
+  under its own name keeps them apart from the lines of any other word, as for scopes, and the
+  lock stays the same for every word. **A line without a marker, or with the marker of another
+  word or of another scope, is never touched**: comments, `PATH=` and the other tools keep
   their lines, in their place; two instances of an application on one machine (`myapp-production`,
   `myapp-staging`) share the crontab of their user without seeing each other's lines. A new job
   goes after the last line of its scope; a disabled job keeps its line, commented out.

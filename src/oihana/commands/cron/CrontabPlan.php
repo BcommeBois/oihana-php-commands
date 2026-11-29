@@ -9,7 +9,8 @@ use InvalidArgumentException;
  *
  * The plan reads the lines of the crontab, keeps every line that is not of the scope exactly as
  * it is and where it is — comments, empty lines, variables such as `PATH=`, the jobs of other
- * tools and of other scopes —, and compares the lines of the scope with the jobs:
+ * tools, of other marker words and of other scopes —, and compares the lines of the scope with
+ * the jobs:
  *
  * - a job without a line is **added**, after the last line of the scope, or at the end of the
  *   crontab when the scope has none yet ;
@@ -47,14 +48,24 @@ final readonly class CrontabPlan
     /**
      * Compares the lines of a crontab with the jobs of a scope.
      *
-     * @param string            $scope The scope of the jobs.
-     * @param iterable<CronJob> $jobs  The jobs the scope must hold.
-     * @param list<string>      $lines The lines of the crontab, as {@see Crontab::read()} gives them.
+     * @param string            $scope  The scope of the jobs.
+     * @param iterable<CronJob> $jobs   The jobs the scope must hold.
+     * @param list<string>      $lines  The lines of the crontab, as {@see Crontab::read()} gives them.
+     * @param string            $marker The word that opens the marker of the lines.
      *
-     * @throws InvalidArgumentException When the scope is not an identifier, or two jobs share a name.
+     * @throws InvalidArgumentException When the marker or the scope is not an identifier, or two jobs share a name.
      */
-    public function __construct( string $scope , iterable $jobs , array $lines )
+    public function __construct( string $scope , iterable $jobs , array $lines , string $marker = CronLine::MARKER )
     {
+        if( !CronLine::isIdentifier( $marker ) )
+        {
+            throw new InvalidArgumentException( sprintf
+            (
+                'The cron marker "%s" is not valid: use letters, digits, "-" and "_", starting with a letter or a digit.' ,
+                $marker
+            )) ;
+        }
+
         if( !CronLine::isIdentifier( $scope ) )
         {
             throw new InvalidArgumentException( sprintf
@@ -83,7 +94,7 @@ final readonly class CrontabPlan
 
         foreach( $lines as $line )
         {
-            $name = CronLine::name( $line , $scope ) ;
+            $name = CronLine::name( $line , $scope , $marker ) ;
 
             if( $name === null )
             {
@@ -100,7 +111,7 @@ final readonly class CrontabPlan
             $installed[ $name ] = $line ;
 
             $job      = $defined[ $name ] ;
-            $expected = $job->line( $scope ) ;
+            $expected = $job->line( $scope , $marker ) ;
 
             if( $line !== $expected )
             {
@@ -121,7 +132,7 @@ final readonly class CrontabPlan
         {
             if( !isset( $installed[ $name ] ) )
             {
-                $line      = $job->line( $scope ) ;
+                $line      = $job->line( $scope , $marker ) ;
                 $added[]   = $line ;
                 $changes[] = new CronChange( CronChange::ADD , $name , null , $line ) ;
             }
@@ -136,6 +147,7 @@ final readonly class CrontabPlan
         $this->installed = $installed ;
         $this->jobs      = $defined ;
         $this->lines     = $result ;
+        $this->marker    = $marker ;
         $this->scope     = $scope ;
     }
 
@@ -166,6 +178,13 @@ final readonly class CrontabPlan
      * @var list<string>
      */
     public array $lines ;
+
+    /**
+     * The word that opens the marker of the lines.
+     *
+     * @var string
+     */
+    public string $marker ;
 
     /**
      * The scope of the jobs.

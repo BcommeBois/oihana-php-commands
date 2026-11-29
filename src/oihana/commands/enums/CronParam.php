@@ -36,6 +36,11 @@ class CronParam
     public const string KEEP = 'keep' ;
 
     /**
+     * The word that opens the marker of the lines, {@see \oihana\commands\cron\CronLine::MARKER} by default.
+     */
+    public const string MARKER = 'marker' ;
+
+    /**
      * The scope of the jobs: the lines of the crontab that belong to this command.
      */
     public const string SCOPE = 'scope' ;

@@ -30,7 +30,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * Keeps the crontab of the current user in line with the jobs an application declares.
  *
  * The command owns the lines of one scope ({@see CronLine}) and nothing else: comments,
- * variables and the jobs of other tools or of other scopes stay as they are. To add or change a
+ * variables and the jobs of other tools, of other marker words or of other scopes stay as they are. To add or change a
  * job, change its definition, then run `sync`: the crontab always follows what is declared.
  *
  * | Action               | Effect                                                                    |
@@ -53,9 +53,10 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *   `enabled`, `log`) ;
  * - `backups` — the directory the crontab is copied to before each write ;
  * - `keep` — how many copies to keep (10 by default) ;
+ * - `marker` — the word that opens the marker of the lines, `oihana-cron` by default ;
  * - `crontab` — the {@see Crontab} to work on (tests pass one with their own runner).
  *
- * A wrong scope or a wrong job does not stop the console from starting: the command says what
+ * A wrong marker, a wrong scope or a wrong job does not stop the console from starting: the command says what
  * is wrong when it runs.
  *
  * `sync --check` lets a script tell whether the crontab still matches the declarations — after a
@@ -86,12 +87,14 @@ class CronCommand extends Kernel
         $crontab = $init[ CronParam::CRONTAB ] ?? null ;
         $jobs    = $init[ CronParam::JOBS    ] ?? null ;
         $keep    = $init[ CronParam::KEEP    ] ?? null ;
+        $marker  = $init[ CronParam::MARKER  ] ?? null ;
         $scope   = $init[ CronParam::SCOPE   ] ?? null ;
 
         $this->backups = is_string( $backups ) && $backups !== '' ? $backups : null ;
         $this->crontab = $crontab instanceof Crontab ? $crontab : new Crontab() ;
         $this->jobs    = is_array( $jobs ) ? array_values( $jobs ) : [] ;
         $this->keep    = is_int( $keep ) ? $keep : $this->keep ;
+        $this->marker  = is_string( $marker ) ? $marker : CronLine::MARKER ;
         $this->scope   = is_string( $scope ) ? $scope : '' ;
 
         parent::__construct( $name , $container , $init ) ;
@@ -146,6 +149,13 @@ class CronCommand extends Kernel
      * @var int
      */
     public int $keep = 10 ;
+
+    /**
+     * The word that opens the marker of the lines.
+     *
+     * @var string
+     */
+    public string $marker = CronLine::MARKER ;
 
     /**
      * The scope of the jobs.
@@ -333,7 +343,7 @@ class CronCommand extends Kernel
     protected function remove( SymfonyStyle $io , string $name ) :int
     {
         $lines = $this->crontab->read() ;
-        $next  = array_values( array_filter( $lines , fn( string $line ) :bool => CronLine::name( $line , $this->scope ) !== $name ) ) ;
+        $next  = array_values( array_filter( $lines , fn( string $line ) :bool => CronLine::name( $line , $this->scope , $this->marker ) !== $name ) ) ;
 
         if( count( $next ) === count( $lines ) )
         {
@@ -420,7 +430,7 @@ class CronCommand extends Kernel
 
         foreach( $lines as $line )
         {
-            if( CronLine::name( $line , $this->scope ) === $name )
+            if( CronLine::name( $line , $this->scope , $this->marker ) === $name )
             {
                 $found = true ;
                 $line  = $enable ? CronLine::enable( $line ) : CronLine::disable( $line ) ;
@@ -511,7 +521,7 @@ class CronCommand extends Kernel
             $jobs[] = $job instanceof CronJob ? $job : CronJob::fromArray( is_array( $job ) ? $job : [] ) ;
         }
 
-        return new CrontabPlan( $this->scope , $jobs , $lines ?? $this->crontab->read() ) ;
+        return new CrontabPlan( $this->scope , $jobs , $lines ?? $this->crontab->read() , $this->marker ) ;
     }
 
     /**

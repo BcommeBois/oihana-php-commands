@@ -187,6 +187,41 @@ class CrontabPlanTest extends TestCase
         $this->assertSame( CronChange::ADD , $plan->changes[ 1 ]->type ) ;
     }
 
+    public function testTheLinesOfAnotherWordStayInPlace() :void
+    {
+        $job  = new CronJob( 'check' , '*/5 * * * *' , '/usr/bin/php /srv/app-staging/bin/console.php app:check' ) ;
+        $plan = new CrontabPlan( self::SCOPE , [ $job ] , $this->crontab() , 'acme-tasks' ) ;
+
+        // The line of the same scope and the same name, under the default word, is someone else's.
+
+        $this->assertSame( $this->crontab() , array_slice( $plan->lines , 0 , 10 ) ) ;
+        $this->assertSame( [ $job->line( self::SCOPE , 'acme-tasks' ) ] , array_slice( $plan->lines , 10 ) ) ;
+        $this->assertCount( 1 , $plan->changes ) ;
+        $this->assertSame( CronChange::ADD , $plan->changes[ 0 ]->type ) ;
+        $this->assertSame( '*/5 * * * * /usr/bin/php /srv/app-staging/bin/console.php app:check # acme-tasks:myapp-staging:check' , $plan->changes[ 0 ]->after ) ;
+    }
+
+    public function testTwoWordsShareACrontabWithoutTouchingEachOther() :void
+    {
+        $job   = new CronJob( 'check' , '0 7 * * *' , '/srv/acme/check.sh' ) ;
+        $first = new CrontabPlan( self::SCOPE , [ $job ] , $this->crontab() , 'acme-tasks' ) ;
+
+        // The default word now declares nothing new: its own line stays, the other word's line too.
+
+        $default = new CrontabPlan( self::SCOPE , [ $this->check() ] , $first->lines ) ;
+
+        $this->assertTrue ( $default->isEmpty() ) ;
+        $this->assertSame ( $first->lines , $default->lines ) ;
+
+        // And the other word, declaring nothing, removes only its own line.
+
+        $empty = new CrontabPlan( self::SCOPE , [] , $first->lines , 'acme-tasks' ) ;
+
+        $this->assertSame( $this->crontab() , $empty->lines ) ;
+        $this->assertSame( CronChange::REMOVE , $empty->changes[ 0 ]->type ) ;
+        $this->assertCount( 1 , $empty->changes ) ;
+    }
+
     public function testAPlanOnTheLinesOfAPlanHoldsNoChange() :void
     {
         $jobs =
@@ -217,6 +252,20 @@ class CrontabPlanTest extends TestCase
         $this->expectExceptionMessage( 'The cron scope "my:app" is not valid' ) ;
 
         new CrontabPlan( 'my:app' , [] , [] ) ;
+    }
+
+    public function testAnInvalidMarkerWordIsRefused() :void
+    {
+        $this->expectException( InvalidArgumentException::class ) ;
+        $this->expectExceptionMessage( 'The cron marker "acme:tasks" is not valid' ) ;
+
+        new CrontabPlan( self::SCOPE , [] , [] , 'acme:tasks' ) ;
+    }
+
+    public function testTheMarkerWordIsTheDefaultOneUnlessGiven() :void
+    {
+        $this->assertSame( 'oihana-cron' , new CrontabPlan( self::SCOPE , [] , [] )->marker ) ;
+        $this->assertSame( 'acme-tasks'  , new CrontabPlan( self::SCOPE , [] , [] , 'acme-tasks' )->marker ) ;
     }
 
     public function testTheJobsAreIndexedByName() :void

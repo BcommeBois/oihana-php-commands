@@ -342,6 +342,43 @@ class CronCommandTest extends TestCase
         $this->assertStringContainsString( 'The cron scope "" is not valid' , $tester->getDisplay() ) ;
     }
 
+    public function testEveryActionKeepsToItsMarkerWord() :void
+    {
+        $line   = '*/5 * * * * /srv/app/check.sh # acme-tasks:myapp:check' ;
+        $fake   = new FakeCrontabRunner( self::CHECK . "\n" ) ;
+        $tester = $this->tester( $fake , init: [ CronParam::MARKER => 'acme-tasks' ] ) ;
+
+        // The line of the default word is someone else's: sync adds its own after it.
+
+        $this->assertSame( ExitCode::SUCCESS , $tester->execute( [ 'action' => 'sync' , '--apply' => true ] ) ) ;
+        $this->assertSame( self::CHECK . "\n" . $line . "\n" , $fake->text ) ;
+
+        $this->assertSame( ExitCode::SUCCESS , $tester->execute( [ 'action' => 'disable' , 'name' => 'check' ] ) ) ;
+        $this->assertSame( self::CHECK . "\n# " . $line . "\n" , $fake->text ) ;
+
+        $this->assertSame( ExitCode::SUCCESS , $tester->execute( [ 'action' => 'remove' , 'name' => 'check' ] ) ) ;
+        $this->assertSame( self::CHECK . "\n" , $fake->text ) ;
+    }
+
+    public function testWithoutAMarkerWordTheLinesAreThoseOfTheDefaultOne() :void
+    {
+        $fake   = new FakeCrontabRunner() ;
+        $tester = $this->tester( $fake ) ;
+
+        $this->assertSame( ExitCode::SUCCESS , $tester->execute( [ 'action' => 'sync' , '--apply' => true ] ) ) ;
+        $this->assertSame( self::CHECK . "\n" , $fake->text ) ;
+    }
+
+    public function testAWrongMarkerWordFailsWhenTheCommandRuns() :void
+    {
+        $fake   = new FakeCrontabRunner() ;
+        $tester = $this->tester( $fake , init: [ CronParam::MARKER => 'acme:tasks' ] ) ;
+
+        $this->assertSame( ExitCode::FAILURE , $tester->execute( [ 'action' => 'sync' , '--apply' => true ] ) ) ;
+        $this->assertStringContainsString( 'The cron marker "acme:tasks" is not valid' , $tester->getDisplay() ) ;
+        $this->assertSame( 0 , $fake->writes ) ;
+    }
+
     public function testAnUnreadableCrontabFailsAndWritesNothing() :void
     {
         $fake              = new FakeCrontabRunner( self::CHECK . "\n" ) ;

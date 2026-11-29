@@ -69,6 +69,23 @@ class CronJobTest extends TestCase
         $job->line( 'my app' ) ;
     }
 
+    public function testLineWithAMarkerWord() :void
+    {
+        $job = new CronJob( 'check' , '0 6 * * *' , '/srv/app/check.sh' , enabled: false ) ;
+
+        $this->assertSame( '# 0 6 * * * /srv/app/check.sh # acme-tasks:myapp:check' , $job->line( 'myapp' , 'acme-tasks' ) ) ;
+    }
+
+    public function testLineRefusesAnInvalidMarkerWord() :void
+    {
+        $job = new CronJob( 'check' , '@daily' , '/srv/app/check.sh' ) ;
+
+        $this->expectException( InvalidArgumentException::class ) ;
+        $this->expectExceptionMessage( 'The cron marker "acme tasks" is not valid' ) ;
+
+        $job->line( 'myapp' , 'acme tasks' ) ;
+    }
+
     public function testAnEscapedPercentIsAccepted() :void
     {
         $job = new CronJob( 'stamp' , '@daily' , 'date +\%F > /srv/app/stamp' ) ;

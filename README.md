@@ -44,7 +44,9 @@ Ideal for DevOps automation, hosting management, CI/CD pipelines, and local or p
 
 `CronCommand` keeps the crontab of the current user in line with the jobs an application declares.
 It owns only the lines that end with its marker, `# oihana-cron:<scope>:<name>`: everything else in
-the crontab stays as it is.
+the crontab stays as it is. An application can choose its own word for the marker
+(`CronParam::MARKER => 'acme-tasks'` gives `# acme-tasks:<scope>:<name>`): the lines of one word
+never see the lines of another.
 
 ```php
 use oihana\commands\cron\CronCommand;

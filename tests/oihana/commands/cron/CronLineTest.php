@@ -22,6 +22,27 @@ class CronLineTest extends TestCase
         $this->assertSame( '# oihana-cron:myapp-staging:check' , CronLine::marker( 'myapp-staging' , 'check' ) ) ;
     }
 
+    public function testMarkerWithAWordOfItsOwn() :void
+    {
+        $this->assertSame( '# acme-tasks:myapp-staging:check' , CronLine::marker( 'myapp-staging' , 'check' , 'acme-tasks' ) ) ;
+    }
+
+    public function testMarkerRefusesAWordWithAColon() :void
+    {
+        $this->expectException( InvalidArgumentException::class ) ;
+        $this->expectExceptionMessage( 'The cron marker "acme:tasks" is not valid' ) ;
+
+        CronLine::marker( 'myapp' , 'check' , 'acme:tasks' ) ;
+    }
+
+    public function testMarkerRefusesAnEmptyWord() :void
+    {
+        $this->expectException( InvalidArgumentException::class ) ;
+        $this->expectExceptionMessage( 'The cron marker "" is not valid' ) ;
+
+        CronLine::marker( 'myapp' , 'check' , '' ) ;
+    }
+
     public function testMarkerRefusesAScopeWithAColon() :void
     {
         $this->expectException( InvalidArgumentException::class ) ;
@@ -57,6 +78,25 @@ class CronLineTest extends TestCase
     {
         $this->assertNull( CronLine::name( self::LINE , 'myapp-production' ) ) ;
         $this->assertNull( CronLine::name( self::LINE , 'myapp' ) ) ;
+    }
+
+    public function testNameOfALineOfTheWord() :void
+    {
+        $line = '0 6 * * * /srv/app/check.sh # acme-tasks:myapp-staging:check' ;
+
+        $this->assertSame( 'check' , CronLine::name( $line , 'myapp-staging' , 'acme-tasks' ) ) ;
+    }
+
+    public function testNameOfALineOfAnotherWordIsNull() :void
+    {
+        $this->assertNull( CronLine::name( self::LINE , 'myapp-staging' , 'acme-tasks' ) ) ;
+        $this->assertNull( CronLine::name( '0 6 * * * /srv/app/check.sh # acme-tasks:myapp-staging:check' , 'myapp-staging' ) ) ;
+    }
+
+    public function testNameOfAWrongWordIsNull() :void
+    {
+        $this->assertNull( CronLine::name( self::LINE , 'myapp-staging' , '' ) ) ;
+        $this->assertNull( CronLine::name( self::LINE , 'myapp-staging' , 'oihana.cron' ) ) ;
     }
 
     public function testNameOfALineWithoutMarkerIsNull() :void
