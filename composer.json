@@ -43,6 +43,7 @@
         [
             "src/oihana/commands/helpers/assertDomain.php" ,
             "src/oihana/commands/helpers/clearConsole.php" ,
+            "src/oihana/commands/helpers/commandFactories.php" ,
             "src/oihana/commands/helpers/comment.php" ,
             "src/oihana/commands/helpers/domainExists.php" ,
             "src/oihana/commands/helpers/error.php" ,
@@ -72,6 +73,7 @@
         "oihana/php-traits": "dev-main",
         "oihana/php-schema": "dev-main",
         "oihana/php-standards": "dev-main",
+        "psr/container": "^2.0",
         "symfony/console": "^8.0",
         "symfony/lock": "^8.0",
         "symfony/string": "^8.0",

@@ -122,6 +122,29 @@ signal of `stateDir` (`HeartbeatState`).
 🔒 A push address is a secret: the command only prints its scheme, host and port, and replaces the
 address and its last segment (the token) by `***` in an error message.
 
+## 🧭 A console built on demand
+
+A console that builds all its commands at boot stops whole when one of them cannot be built — a
+command that opens a database connection when it is built, while the database does not answer.
+`commandFactories()` gives the console a **directory** instead: the name of each command and the
+function that builds it. Symfony builds only the command that is run:
+
+```php
+use Symfony\Component\Console\Application;
+use Symfony\Component\Console\CommandLoader\FactoryCommandLoader;
+
+use function oihana\commands\helpers\commandFactories;
+
+$application = new Application() ;
+$application->setCommandLoader( new FactoryCommandLoader( commandFactories( $container , [ 'app:backup' , 'app:heartbeat' ] ) ) ) ;
+$application->run() ;
+```
+
+A command that cannot be built fails **alone**, inside `Application::run()`, which shows the error
+and ends on `1`; the others still run. The key of each command in the container must be its name.
+A name the container does not know is left out; a definition that does not give a command fails
+when it is built, saying which one.
+
 ## 🔌 Plugins
 
 Each plugin extends the CLI with focused, production‑ready capabilities.

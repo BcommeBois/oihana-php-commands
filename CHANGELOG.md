@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ### Added
 
+- **Build a console on demand** (`oihana\commands\helpers\commandFactories()`). A console that
+  builds all its commands at boot stops whole when one of them cannot be built — a command that
+  opens a database connection when it is built, while the database does not answer —, and every
+  other command fails with it. `commandFactories( $container , $names )` gives the directory a
+  Symfony `FactoryCommandLoader` takes: the name of each command and the function that builds it,
+  from the container; nothing is built. The console then builds only the command that is run; one
+  that cannot be built fails alone, inside `Application::run()`, on `1`. A name the container does
+  not know, or that is not a string, is left out; a definition that does not give a console
+  command throws a `LogicException` naming it, when it is built. `psr/container` is now required
+  explicitly: the function takes a PSR-11 container.
+
 - **Send a heartbeat to a monitoring tool** (`oihana\commands\heartbeat`). A machine where nothing
   runs any more — stopped, its scheduler down, its crontab emptied — fails at nothing and stays
   silent; a tool on another machine (Uptime Kuma, Healthchecks…) waits for a call on a push address
