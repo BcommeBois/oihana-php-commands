@@ -168,6 +168,13 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ### Changed
 
+- **The test of `domainExists()` no longer asks the network.** It asked the real DNS for
+  `example.com`, which has an A record: the four other record types were never asked, and the
+  coverage stayed under 100 % on any machine online (99.79 %). `checkdnsrr()` is now shadowed in
+  the helpers' namespace by the test, as `CommandTraitTest` shadows `shell_exec()`: one record of
+  each type is enough, none is no domain, and an invalid name asks nothing. Coverage is back at
+  100 %. No change to the helper.
+
 - **The tests run on PHPUnit 13** (`^13`, was `^12`). `phpunit.xml` speaks the 13.4 schema:
   `recordTestRunHistory="false"` replaces `cacheResult="false"`, and `resolveDependencies="true"`
   replaces `executionOrder="depends,defects"`, removed in PHPUnit 14. The container mocks of
