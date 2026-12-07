@@ -27,6 +27,14 @@ class FileTraitTest extends TestCase
 
             public array $systemCalledWith = [];
 
+            /** @var list<string> What verbose said. */
+            public array $messages = [];
+
+            public function info( string|\Stringable $message , array $context = [] ) :void
+            {
+                $this->messages[] = (string) $message ;
+            }
+
             // On mock la méthode system
             public function system
             (
@@ -119,6 +127,97 @@ class FileTraitTest extends TestCase
         $commands = array_column($this->trait->systemCalledWith, 0);
         $this->assertStringContainsString('mkdir -p', $commands[0]);
         $this->assertStringContainsString('tee', $commands[1]);
+    }
+
+    /**
+     * A configuration of three hundred lines printed whole hid the lines around it.
+     */
+    public function testMakeFileSaysOneLineAndNotTheContent()
+    {
+        $content = "server\n{\n    listen 80;\n}\n" ;
+
+        $this->trait->makeFile( '/tmp/testdir/site.conf' , $content , verbose : true , sudo : true ) ;
+
+        $this->assertSame( [ '[▶] write: /tmp/testdir/site.conf (4 line(s), with sudo)' . PHP_EOL ] , $this->trait->messages ) ;
+
+        $tee = $this->trait->systemCalledWith[ 1 ] ;
+
+        $this->assertSame( 'tee ' . escapeshellarg( '/tmp/testdir/site.conf' ) , $tee[ 0 ] ) ;
+        $this->assertFalse( $tee[ 4 ] , 'system() would print the command, the content with it.' ) ;
+        $this->assertStringContainsString( 'listen 80;' , $tee[ 5 ] , 'The content still goes to tee.' ) ;
+    }
+
+    public function testMakeFileCountsTheLastLineWithoutItsNewLine()
+    {
+        $this->trait->makeFile( '/tmp/testdir/a.txt' , "a\nb" , verbose : true ) ;
+        $this->trait->makeFile( '/tmp/testdir/b.txt' , '' , verbose : true ) ;
+
+        $this->assertSame
+        (
+            [
+                '[▶] write: /tmp/testdir/a.txt (2 line(s))' . PHP_EOL ,
+                '[▶] write: /tmp/testdir/b.txt (0 line(s))' . PHP_EOL ,
+            ] ,
+            $this->trait->messages
+        ) ;
+    }
+
+    public function testMakeFileSaysNothingWhenNotVerbose()
+    {
+        $this->trait->makeFile( '/tmp/testdir/site.conf' , 'server {}' ) ;
+
+        $this->assertSame( [] , $this->trait->messages ) ;
+    }
+
+    /**
+     * system() throws with the whole command in its message, the content with it: the file is
+     * said instead, and the shell's code kept.
+     */
+    public function testMakeFileFailsWithoutTheContent()
+    {
+        $this->trait = new class
+        {
+            use FileTrait ;
+
+            public function system
+            (
+                null|array|string         $command ,
+                null|array|string         $args     = null  ,
+                null|array|CommandOptions $options  = null  ,
+                bool                      $silent   = false ,
+                bool                      $verbose  = false ,
+                ?string                   $previous = null  ,
+                ?string                   $post     = null  ,
+                bool                      $sudo     = false ,
+                bool                      $dryRun   = false ,
+            ): int
+            {
+                if( str_starts_with( $command , 'tee' ) )
+                {
+                    throw new RuntimeException( sprintf( 'The command %s | %s failed.' , $previous , $command ) , 4 ) ;
+                }
+
+                return ExitCode::SUCCESS ;
+            }
+        };
+
+        try
+        {
+            $this->trait->makeFile( '/tmp/testdir/site.conf' , "server { listen 80; }\n" ) ;
+        }
+        catch( RuntimeException $exception )
+        {
+            $thrown = $exception ;
+        }
+
+        if( !isset( $thrown ) )
+        {
+            $this->fail( 'makeFile() went through a failed write.' ) ;
+        }
+
+        $this->assertSame( 'Failed to write the file: /tmp/testdir/site.conf' , $thrown->getMessage() ) ;
+        $this->assertSame( 4 , $thrown->getCode() ) ;
+        $this->assertNull( $thrown->getPrevious() , 'The previous exception carries the content.' ) ;
     }
 
     public function testMakeFileThrowsIfDirectoryCreationFails()

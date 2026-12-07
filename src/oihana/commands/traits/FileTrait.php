@@ -83,17 +83,23 @@ trait FileTrait
      * Creates a file at the specified path with the given contents.
      * If the parent directory does not exist, it is created.
      *
+     * The content goes to `tee` through `printf`, on the command line: neither the verbose output
+     * nor a failure repeats it. With `$verbose`, one line says the file, its number of lines and
+     * whether `sudo` writes it — a configuration of three hundred lines printed whole hid the lines
+     * around it. A failure says the file and keeps the shell's code.
+     *
      * @param string|null               $filePath The absolute path to the file to create.
-     * @param string|null               $content  The content to write; if null, an empty file is created@param null|array|CommandOptions $options  Optional command options, such as sudo or user context..
-     * @param null|array|CommandOptions $options Optional command options, such as sudo or user context.
+     * @param string|null               $content  The content to write; if null, an empty file is created.
+     * @param null|array|CommandOptions $options  Optional command options, such as sudo or user context.
      * @param bool                      $verbose  Whether to output verbose logs.
-     * @param bool                      $sudo If true, the command is automatically prefixed with `sudo` to run with elevated privileges.
-     * @param bool                      $dryRun If true, simulates the execution without actually running the command. Always returns 0.
- *
+     * @param bool                      $sudo     If true, the command is automatically prefixed with `sudo` to run with elevated privileges.
+     * @param bool                      $dryRun   If true, simulates the execution without actually running the command. Always returns 0.
+     *
      * @return int `ExitCode::SUCCESS` (0) if the file creation succeeds.
      *
-     * @throws RuntimeException If the directory or file cannot be created.
-     *@example
+     * @throws RuntimeException If the directory or file cannot be created; the file's, with the
+     *                          shell's code, without the content.
+     * @example
      * ```php
      * $this->createFile
      * (
@@ -141,16 +147,33 @@ trait FileTrait
         $escapedContent  = escapeForPrintf( $content ) ;
         $filePathEscaped = escapeshellarg($filePath);
 
-        $status = $this->system
-        (
-            command  : "tee $filePathEscaped" ,
-            options  : $options ,
-            silent   : true ,
-            verbose  : $verbose ,
-            previous : "printf '%s' $escapedContent" ,
-            sudo     : $sudo ,
-            dryRun   : $dryRun
-        ) ;
+        if( $verbose )
+        {
+            $text  = (string) $content ;
+            $lines = substr_count( $text , "\n" ) + ( $text !== '' && !str_ends_with( $text , "\n" ) ? 1 : 0 ) ;
+
+            $this->info( sprintf( '[▶] write: %s (%d line(s)%s)' , $filePath , $lines , $sudo ? ', with sudo' : '' ) . PHP_EOL ) ;
+        }
+
+        // Not verbose, and its failure not passed on: both would carry the whole content.
+
+        try
+        {
+            $status = $this->system
+            (
+                command  : "tee $filePathEscaped" ,
+                options  : $options ,
+                silent   : true ,
+                verbose  : false ,
+                previous : "printf '%s' $escapedContent" ,
+                sudo     : $sudo ,
+                dryRun   : $dryRun
+            ) ;
+        }
+        catch( RuntimeException $exception )
+        {
+            throw new RuntimeException( "Failed to write the file: $filePath" , $exception->getCode() ) ;
+        }
 
         if ( $status !== ExitCode::SUCCESS )
         {

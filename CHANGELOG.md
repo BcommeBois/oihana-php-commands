@@ -104,6 +104,15 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 
 ### Fixed
 
+- `FileTrait::makeFile()` no longer repeats the content it writes. It hands the content to `tee`
+  through `printf`, on the command line, and with `verbose` `system()` printed that line: a
+  configuration of three hundred lines went to the screen whole, and hid the lines around it. A
+  failure did the same, in the message of the exception, which an application may mail. With
+  `verbose` it now says one line, `[▶] write: <path> (<n> line(s), with sudo)`, and runs `tee`
+  without printing it; a failure of the writing throws `Failed to write the file: <path>` with the
+  shell's code, and without the first exception, which carries the content. What is written is the
+  same.
+
 - `CommandTrait::proc()` no longer blocks on a command with a lot to say on its error output. It
   read standard output to its end, then the error output: past about 64 KB on the error pipe, the
   command waited for that pipe to be read, and `proc()` for the end of standard output — both for
