@@ -116,6 +116,13 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
 - `FileTrait::makeFile()` writes an empty file for a `null` content, as its documentation says. It
   stopped on a `TypeError`: `escapeForPrintf()` takes a string only.
 
+- `FileTrait::deleteFile()` refuses an empty or `null` path, as `makeFile()` does: it ran
+  `rm -f ''`, which deleted nothing, after a deprecation notice from `escapeshellarg()`, and
+  returned success. With `assertable`, `assertFile()` still answers first.
+
+- `CommandArg::configureAction()` takes a `null` description as none. The parameter is declared
+  `?string`, and Symfony's `addArgument()` takes a string only: `null` stopped on a `TypeError`.
+
 - `CommandTrait::proc()` no longer blocks on a command with a lot to say on its error output. It
   read standard output to its end, then the error output: past about 64 KB on the error pipe, the
   command waited for that pipe to be read, and `proc()` for the end of standard output — both for

@@ -79,7 +79,7 @@ class CommandArg
         (
             name            : CommandArg::ACTION ,
             mode            : $mode ,
-            description     : $description ,
+            description     : $description ?? '' , // Symfony takes a string only: null is no description.
             default         : $default ,
             suggestedValues : $suggestedValues
         ) ;

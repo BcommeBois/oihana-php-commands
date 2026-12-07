@@ -36,7 +36,7 @@ trait FileTrait
     /**
      * Deletes a file.
      *
-     * @param string|null               $filePath    The absolute path to the file to create.
+     * @param string|null               $filePath    The absolute path to the file to delete; empty or null is refused.
      * @param null|array|CommandOptions $options     Optional command options, such as sudo or user context.
      * @param bool                      $verbose     Whether to output verbose logs.
      * @param bool                      $assertable  If true, asserts file existence and permissions before deletion.
@@ -44,6 +44,7 @@ trait FileTrait
      * @param bool                      $dryRun      If true, simulates the execution without actually running the command. Always returns 0.
      *
      * @throws FileException It the file path is not valid or the file not exist.
+     * @throws RuntimeException If the path is empty or null: `rm -f ''` deleted nothing and said it had.
      */
     public function deleteFile
     (
@@ -59,6 +60,11 @@ trait FileTrait
         if ( $assertable )
         {
             assertFile( $filePath ) ;
+        }
+
+        if( empty( $filePath ) )
+        {
+            throw new RuntimeException( 'Failed to delete an empty or null file path' ) ;
         }
 
         $status = $this->system

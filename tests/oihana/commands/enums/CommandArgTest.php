@@ -66,6 +66,19 @@ final class CommandArgTest extends TestCase
         $this->assertNull($argument->getDefault(), 'The default value must be null by default.');
     }
 
+    /**
+     * The description is declared ?string, and Symfony takes a string only: null stopped on a
+     * TypeError.
+     */
+    public function testConfigureActionTakesANullDescriptionAsNone(): void
+    {
+        $command = new Command('test');
+
+        CommandArg::configureAction($command, description: null);
+
+        $this->assertSame('', $command->getDefinition()->getArgument(CommandArg::ACTION)->getDescription());
+    }
+
     public function testConfigureActionWithCustomParameters(): void
     {
         $command = new Command('test');

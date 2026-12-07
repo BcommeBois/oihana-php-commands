@@ -106,6 +106,35 @@ class FileTraitTest extends TestCase
         }
     }
 
+    /**
+     * `rm -f ''` deleted nothing and said it had, after a deprecation notice from escapeshellarg().
+     */
+    public function testDeleteFileRefusesAnEmptyOrNullPath()
+    {
+        foreach( [ null , '' ] as $path )
+        {
+            try
+            {
+                $this->trait->deleteFile( $path ) ;
+            }
+            catch( RuntimeException $exception )
+            {
+                $message = $exception->getMessage() ;
+            }
+
+            if( !isset( $message ) )
+            {
+                $this->fail( sprintf( 'deleteFile( %s ) went through.' , var_export( $path , true ) ) ) ;
+            }
+
+            $this->assertSame( 'Failed to delete an empty or null file path' , $message ) ;
+
+            unset( $message ) ;
+        }
+
+        $this->assertSame( [] , $this->trait->systemCalledWith , 'No rm was asked for.' ) ;
+    }
+
     public function testMakeFileThrowsWhenFilePathEmpty()
     {
         $this->expectException( RuntimeException::class ) ;
