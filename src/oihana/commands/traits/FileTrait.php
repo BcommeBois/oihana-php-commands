@@ -140,12 +140,14 @@ trait FileTrait
 
             if ( $status !== ExitCode::SUCCESS )
             {
-                throw new RuntimeException("Failed to create directory $dir" );
+                throw new RuntimeException("Failed to create directory $dir" ) ;
             }
         }
 
-        $escapedContent  = escapeForPrintf( $content ) ;
-        $filePathEscaped = escapeshellarg($filePath);
+        // null is an empty file, as documented: escapeForPrintf() takes a string only.
+
+        $escapedContent  = escapeForPrintf ( $content ?? '' ) ;
+        $filePathEscaped = escapeshellarg  ( $filePath ) ;
 
         if( $verbose )
         {

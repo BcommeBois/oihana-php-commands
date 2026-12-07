@@ -162,6 +162,19 @@ class FileTraitTest extends TestCase
         ) ;
     }
 
+    /**
+     * As documented: a null content is an empty file. It stopped on a TypeError in
+     * escapeForPrintf(), which takes a string only.
+     */
+    public function testMakeFileWritesAnEmptyFileForANullContent()
+    {
+        $result = $this->trait->makeFile( '/tmp/testdir/empty.txt' , null , verbose : true ) ;
+
+        $this->assertSame( ExitCode::SUCCESS , $result ) ;
+        $this->assertSame( "printf '%s' ''" , $this->trait->systemCalledWith[ 1 ][ 5 ] ) ;
+        $this->assertSame( [ '[▶] write: /tmp/testdir/empty.txt (0 line(s))' . PHP_EOL ] , $this->trait->messages ) ;
+    }
+
     public function testMakeFileSaysNothingWhenNotVerbose()
     {
         $this->trait->makeFile( '/tmp/testdir/site.conf' , 'server {}' ) ;
