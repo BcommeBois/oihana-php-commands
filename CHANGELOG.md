@@ -120,6 +120,14 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/) and this p
   `rm -f ''`, which deleted nothing, after a deprecation notice from `escapeshellarg()`, and
   returned success. With `assertable`, `assertFile()` still answers first.
 
+- `CommandTrait::exec()` honours `dryRun`, fails when nothing could run, and names a command
+  given as an array. Its `dryRun` was documented and never read: the command ran. It now says the
+  command when `verbose`, runs nothing and returns an empty string, as `system()` does. When
+  `shell_exec()` gives `false` — the pipe to the shell could not be opened — it answered an empty
+  output; it now throws ``The command `…` could not be run.`` And a command given as an array printed
+  `Array` in its message, with a warning: it is now joined as `makeCommand()` joins it, still
+  without its arguments unless `verbose`.
+
 - `CommandArg::configureAction()` takes a `null` description as none. The parameter is declared
   `?string`, and Symfony's `addArgument()` takes a string only: `null` stopped on a `TypeError`.
 

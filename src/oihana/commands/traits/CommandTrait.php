@@ -50,11 +50,13 @@ trait CommandTrait
      * @param ?string             $previous The previous command to append.
      * @param ?string             $post     The post command to append at the end.
      * @param bool $sudo If true, the command is automatically prefixed with `sudo` to run with elevated privileges.
-     * @param bool $dryRun If true, simulates the execution without actually running the command. Always returns 0.
+     * @param bool $dryRun If true, the command is not run: it is said when `$verbose`, and an empty string is returned.
      *
-     * @return string The output of the command.
+     * @return string The output of the command, trimmed; an empty string in a dry run.
      *
-     * @throws RuntimeException If the command returned no output.
+     * @throws RuntimeException If the command could not be run, or returned no output. Without
+     *                          `$verbose`, the message names the command alone, as `makeCommand()`
+     *                          joins it, without its options, arguments or pipes.
      *
      * @example
      * ```php
@@ -85,6 +87,11 @@ trait CommandTrait
             $this->info( '[▶] exec: ' . $fullCommand  . PHP_EOL ) ;
         }
 
+        if( $dryRun )
+        {
+            return '' ;
+        }
+
         if ( $silent )
         {
             $fullCommand .= ' 2>&1'; // Capture aussi stderr dans stdout
@@ -92,9 +99,21 @@ trait CommandTrait
 
         $output = shell_exec( $fullCommand );
 
+        // The command alone when not verbose, joined as makeCommand() joins it: an array printed
+        // "Array". The whole line only when verbose, as it may carry what the options hold.
+
+        $shown = $verbose ? $fullCommand : makeCommand( $command ) ;
+
+        // false: the pipe to the shell could not be opened, and nothing ran.
+
+        if( $output === false )
+        {
+            throw new RuntimeException( sprintf( 'The command `%s` could not be run.' , $shown ) ) ;
+        }
+
         if( $output === null )
         {
-            throw new RuntimeException( sprintf( 'The command `%s` returned no output.' , $verbose ? $fullCommand : $command ) ) ;
+            throw new RuntimeException( sprintf( 'The command `%s` returned no output.' , $shown ) ) ;
         }
 
         return trim( $output ) ;

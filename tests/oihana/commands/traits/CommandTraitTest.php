@@ -40,7 +40,7 @@ namespace tests\oihana\commands\traits
     final class CommandTraitMock
     {
         public static array   $commands     = [] ;
-        public static ?string $shellOutput  = '' ;
+        public static string|false|null $shellOutput = '' ;
         public static int     $systemStatus = 0 ;
 
         public static function reset(): void
@@ -136,6 +136,58 @@ namespace tests\oihana\commands\traits
             $this->expectExceptionMessage( 'returned no output' ) ;
 
             $this->trait->exec( 'ls' ) ;
+        }
+
+        /**
+         * A command given as an array printed "Array" in the message, with a warning.
+         */
+        public function testExecNamesACommandGivenAsAnArray(): void
+        {
+            CommandTraitMock::$shellOutput = null ;
+
+            try
+            {
+                $this->trait->exec( [ 'wp' , 'plugin' , 'list' ] , '--path=/var/www/site' ) ;
+            }
+            catch( RuntimeException $exception )
+            {
+                $message = $exception->getMessage() ;
+            }
+
+            if( !isset( $message ) )
+            {
+                $this->fail( 'exec() went through a command with no output.' ) ;
+            }
+
+            $this->assertSame( 'The command `wp plugin list` returned no output.' , $message , 'The command alone, joined, without its arguments.' ) ;
+        }
+
+        /**
+         * shell_exec() gives false when the pipe to the shell cannot be opened: nothing ran, and
+         * exec() answered an empty output.
+         */
+        public function testExecFailsWhenTheCommandCouldNotBeRun(): void
+        {
+            CommandTraitMock::$shellOutput = false ;
+
+            $this->expectException( RuntimeException::class ) ;
+            $this->expectExceptionMessage( 'The command `ls` could not be run.' ) ;
+
+            $this->trait->exec( 'ls' ) ;
+        }
+
+        /**
+         * dryRun was documented and never read: the command ran.
+         */
+        public function testExecDryRunRunsNothing(): void
+        {
+            CommandTraitMock::$shellOutput = 'ran' ;
+
+            $result = $this->trait->exec( 'rm -rf /tmp/x' , verbose : true , dryRun : true ) ;
+
+            $this->assertSame( '' , $result ) ;
+            $this->assertSame( [] , CommandTraitMock::$commands , 'The command ran.' ) ;
+            $this->assertSame( [ '[▶] exec: rm -rf /tmp/x' . PHP_EOL ] , $this->trait->infos ) ;
         }
 
         // ------------------------------------------------------------------- proc
